@@ -1,9 +1,9 @@
 /**
- * Resolve o modelo PLIM do TCC (Seção 4.2) direto no Google Planilhas,
+ * Resolve o modelo PLIM do TCC (Subseção 4.2) direto no Google Planilhas,
  * usando o serviço de otimização linear do Google (LinearOptimizationService).
  *
  * O script lê os parâmetros da aba "Modelo", monta o mesmo modelo das
- * Equações (5) a (12), resolve e escreve a solução nas células verdes:
+ * Equações (3) a (10), resolve e escreve a solução nas células verdes:
  *   - dias de moagem: C25:N25
  *   - vendas por lote: C35:N43
  * As fórmulas da planilha calculam o resto (ruptura, estoque, conferências).
@@ -37,7 +37,7 @@ function resolverModelo() {
     return;
   }
 
-  // Etapa 1: minimiza a ruptura total (Eq. 5).
+  // Etapa 1: minimiza a ruptura total (Eq. 3).
   var etapa1 = resolver(1, null);
   if (!etapa1.sol.isValid()) {
     aviso(sh, 'Não encontrou solução. Status: ' + etapa1.sol.getStatus());
@@ -77,12 +77,12 @@ function resolverModelo() {
   var eng = LinearOptimizationService.createEngine();
 
   // ---------- Variáveis ----------
-  // dₜ: dias de moagem, inteiros, entre 0 e os dias disponíveis (Eq. 6 e 7)
+  // dₜ: dias de moagem, inteiros, entre 0 e os dias disponíveis (Eq. 4 e 5)
   for (var t = 1; t <= NSAFRA; t++) {
     eng.addVariable('d' + t, 0, Math.max(Number(disp[t - 1]), 0),
                     LinearOptimizationService.VariableType.INTEGER);
   }
-  // Rₜ: ruptura (≥ 0); a função objetivo é a soma das rupturas (Eq. 5)
+  // Rₜ: ruptura (≥ 0); a função objetivo é a soma das rupturas (Eq. 3)
   for (t = 1; t <= NMES; t++) {
     eng.addVariable('R' + t, 0, GRANDE);
     eng.setObjectiveCoefficient('R' + t, etapa === 1 ? 1 : 13 - t);
@@ -98,7 +98,7 @@ function resolverModelo() {
   }
 
   // ---------- Restrições ----------
-  // Eq. (9): vendas do mês + ruptura = demanda
+  // Eq. (7): vendas do mês + ruptura = demanda
   for (t = 1; t <= NMES; t++) {
     var r9 = eng.addConstraint(Number(dem[t - 1]), Number(dem[t - 1]));
     r9.setCoefficient('R' + t, 1);
@@ -106,7 +106,7 @@ function resolverModelo() {
       if (pares[i][1] === t) r9.setCoefficient(nomeX(pares[i][0], t), 1);
     }
   }
-  // Eq. (10) + Eq. (8): o que se vende do lote s não passa do que foi produzido
+  // Eq. (8) + Eq. (6): o que se vende do lote s não passa do que foi produzido
   for (s = 0; s < NLOTES; s++) {
     var r10 = eng.addConstraint(-GRANDE, s === 0 ? E0 : 0);
     for (i = 0; i < pares.length; i++) {
@@ -114,7 +114,7 @@ function resolverModelo() {
     }
     if (s >= 1) r10.setCoefficient('d' + s, -phi * Number(atr[s - 1]) * q);
   }
-  // Eq. (12): cana moída na safra ≤ cana disponível
+  // Eq. (10): cana moída na safra ≤ cana disponível
   var r12 = eng.addConstraint(-GRANDE, C);
   for (t = 1; t <= NSAFRA; t++) r12.setCoefficient('d' + t, q);
 
