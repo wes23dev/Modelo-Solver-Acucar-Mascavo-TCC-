@@ -85,16 +85,16 @@ As células em amarelo são as entradas que podem ser alteradas.
 ## Como o modelo é implementado no código
 
 **Variáveis do otimizador**
-- $d_t$: inteira, entre 0 e os dias disponíveis do mês. Corresponde às restrições (6) e (7).
+- $d_t$: inteira, entre 0 e os dias disponíveis do mês. Corresponde às restrições (4) e (5).
 - $R_t$: contínua e não negativa.
 - $x_{s,t}$: contínua e não negativa, criada apenas para os pares de lote e mês permitidos pela validade, ou seja, quando o mês de venda vai de $s$ até $\tau_s = s + V$, com $\tau_0 = V - 4$ para o estoque inicial. Como não há produção de dezembro a março, são criados apenas os lotes 0 a 8.
 
 **Restrições**
-- **Demanda (9):** a soma das vendas do mês mais a ruptura é igual à demanda.
-- **Lotes (8) e (10):** as vendas de cada lote não ultrapassam a sua produção, $\varphi \cdot ATR_s \cdot q \cdot d_s$. O que sobra é a parcela $W_s$.
-- **Cana (12):** a cana moída na safra não ultrapassa a cana disponível $C$.
+- **Demanda (7):** a soma das vendas do mês mais a ruptura é igual à demanda.
+- **Lotes (6) e (8):** as vendas de cada lote não ultrapassam a sua produção, $\varphi \cdot ATR_s \cdot q \cdot d_s$. O que sobra é a parcela $W_s$.
+- **Cana (10):** a cana moída na safra não ultrapassa a cana disponível $C$.
 
-A produção $P_t$, o estoque $E_t$ (Equação 11) e a sobra $W_s$ não são variáveis do otimizador. Eles são calculados pelas fórmulas da planilha a partir de $d_t$ e $x_{s,t}$.
+A produção $P_t$, o estoque $E_t$ (Equação 9) e a sobra $W_s$ não são variáveis do otimizador. Eles são calculados pelas fórmulas da planilha a partir de $d_t$ e $x_{s,t}$.
 
 **Resolução em duas etapas (otimização lexicográfica)**
 1. **Etapa 1:** minimiza $\sum_t R_t$ e obtém a ruptura total mínima $Z^*$.
