@@ -8,12 +8,14 @@
  *   - vendas por lote: C35:N43
  * As fórmulas da planilha calculam o resto (ruptura, estoque, conferências).
  * O status das duas etapas fica registrado na célula C67.
+ * O menu também tem a opção de rodar os 22 cenários de uma vez.
  */
 
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Otimização')
     .addItem('Resolver modelo', 'resolverModelo')
+    .addItem('Rodar os 22 cenários', 'rodarCenarios')
     .addToUi();
 }
 
@@ -147,4 +149,102 @@ function aviso(sh, msg) {
   sh.getRange('B67').setValue('Status do otimizador (último Resolver)');
   sh.getRange('C67').setValue(msg);
   SpreadsheetApp.getActiveSpreadsheet().toast(msg, 'Otimização', 10);
+}
+
+/**
+ * Roda os 22 cenários do TCC (Subseção 4.7) em sequência e registra os
+ * resultados na aba "Execução dos cenários". Ao final, a aba Modelo volta
+ * para o cenário de referência.
+ */
+function rodarCenarios() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName('Modelo');
+  var MESES = ['Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez', 'Jan', 'Fev', 'Mar'];
+
+  // Valores do cenário de referência
+  var REF = { C7: 6, C8: 0, C9: 1660, C10: 0, C11: 1, C12: 0 };
+  var U_REF = [[22, 22, 21, 23, 21, 22, 23, 20]];   // C21:J21
+
+  var cenarios = [
+    [1,  'Referência', {}],
+    [2,  'Chuva 5% uniforme', { C10: 0.05 }],
+    [3,  'Chuva 10% uniforme', { C10: 0.10 }],
+    [4,  'Chuva 15% uniforme', { C10: 0.15 }],
+    [5,  'Chuva 20% uniforme', { C10: 0.20 }],
+    [6,  'Chuva 5% concentrada', { C10: 0.05, C11: 2 }],
+    [7,  'Chuva 10% concentrada', { C10: 0.10, C11: 2 }],
+    [8,  'Chuva 15% concentrada', { C10: 0.15, C11: 2 }],
+    [9,  'Chuva 20% concentrada', { C10: 0.20, C11: 2 }],
+    [10, 'ATR −20%', { C12: -0.20 }],
+    [11, 'ATR −10%', { C12: -0.10 }],
+    [12, 'ATR +10%', { C12: 0.10 }],
+    [13, 'Cana 1.458 t (plano otimizado)', { C9: 1458 }],
+    [14, 'Cana 1.264 t (plano otimizado)', { C9: 1264 }],
+    [15, 'Validade 4 meses', { C7: 4 }],
+    [16, 'Validade 12 meses', { C7: 12 }],
+    [17, 'Estoque inicial 15.000 kg', { C8: 15000 }],
+    [18, 'Estoque inicial 30.000 kg', { C8: 30000 }],
+    [19, '2 sábados a mais em setembro', { H21: 24 }],
+    [20, 'Prática atual, cana 1.458 t', { C9: 1458, J21: 6 }],
+    [21, 'Prática atual, cana 1.264 t', { C9: 1264, I21: 7, J21: 0 }],
+    [22, 'Validade 3 meses', { C7: 3 }]
+  ];
+
+  function voltarReferencia() {
+    for (var c in REF) sh.getRange(c).setValue(REF[c]);
+    sh.getRange('C21:J21').setValues(U_REF);
+  }
+
+  var saida = [['Nº', 'Cenário', 'Ruptura total (kg)', 'Ruptura (% da demanda)',
+                'Meses com ruptura', 'Dias moídos', 'Cana usada (t)',
+                'Vendas fora da validade (kg)', 'Menor estoque (kg)',
+                'Dias acima do disponível', 'Menor sobra Wₛ (kg)',
+                'Menor ruptura Rₜ (kg)', 'Status do otimizador']];
+
+  for (var k = 0; k < cenarios.length; k++) {
+    var num = cenarios[k][0], nome = cenarios[k][1], mud = cenarios[k][2];
+    voltarReferencia();
+    for (var cel in mud) sh.getRange(cel).setValue(mud[cel]);
+    SpreadsheetApp.flush();
+
+    resolverModelo();
+    SpreadsheetApp.flush();
+
+    var rup = sh.getRange('C30:N30').getValues()[0];
+    var meses = [];
+    for (var t = 0; t < 12; t++) if (Number(rup[t]) > 0.5) meses.push(MESES[t]);
+
+    saida.push([
+      num, nome,
+      Math.round(Number(sh.getRange('C62').getValue())),
+      Number(sh.getRange('C63').getValue()),
+      meses.length ? meses.join(', ') : '–',
+      Number(sh.getRange('C64').getValue()),
+      Number(sh.getRange('C59').getValue()),
+      Math.round(Number(sh.getRange('C58').getValue())),
+      Math.round(Number(sh.getRange('C61').getValue())),
+      Number(sh.getRange('K58').getValue()),
+      Number(sh.getRange('K59').getValue()),
+      Number(sh.getRange('K60').getValue()),
+      String(sh.getRange('C67').getValue())
+    ]);
+  }
+
+  // Volta a aba Modelo para o cenário de referência e resolve de novo
+  voltarReferencia();
+  SpreadsheetApp.flush();
+  resolverModelo();
+
+  // Registra os resultados na aba "Execução dos cenários"
+  var aba = ss.getSheetByName('Execução dos cenários') || ss.insertSheet('Execução dos cenários');
+  aba.clear();
+  aba.getRange(1, 1, saida.length, saida[0].length).setValues(saida);
+  aba.getRange(1, 1, 1, saida[0].length).setFontWeight('bold');
+  aba.getRange(2, 3, saida.length - 1, 1).setNumberFormat('#,##0');
+  aba.getRange(2, 4, saida.length - 1, 1).setNumberFormat('0.0%');
+  aba.getRange(2, 7, saida.length - 1, 1).setNumberFormat('#,##0.0');
+  aba.autoResizeColumns(1, saida[0].length);
+
+  ss.toast('Os 22 cenários foram executados. Veja a aba "Execução dos cenários".',
+           'Otimização', 10);
 }
